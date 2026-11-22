@@ -922,8 +922,8 @@ export async function syncOrderCatalog(): Promise<void> {
         const withName = nameOverrides.has(row.barcode)
           ? { ...withBrand, name: nameOverrides.get(row.barcode)! }
           : withBrand;
-        // 사진 우선순위(사장님 결정): 공용 첫 이미지가 있으면 그것이 먼저다. 이 기기에서 직접 고른 사진은
-        // 공용 사진이 없을 때만 쓴다(있을 때는 공용 사진이 이긴다). 둘 다 없으면 화면에서 글자 카드.
+        // 사진 우선순위(사장님 결정 2026-11-22): 이 폰에서 찍은 사진(file://)은 mergeCatalogIntoProducts가
+        // 무조건 지킨다. 여기 오버라이드는 공용 사진이 아직 없을 때 이 기기가 고른 후보를 채우는 용도다.
         return photoOverrides.has(row.barcode) && !row.image_uri
           ? { ...withName, image_uri: photoOverrides.get(row.barcode)! }
           : withName;

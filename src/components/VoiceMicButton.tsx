@@ -8,10 +8,11 @@ import { cleanTranscript } from '@/lib/voice-text';
 const MAX_LISTEN_MS = 12000; // 손을 떼지 않아도 이 시간이 지나면 듣기를 끝낸다
 const STOP_GRACE_MS = 2500; // 손을 뗀 뒤 이 시간 안에 안 끝나면 강제로 끊는다
 const NOTICE_MS = 2500; // 안내 말풍선이 저절로 사라지는 시간
-const INLINE_SIZE = 54; // 검색창 안 마이크(원래 44의 약 1.25배 — 1.5배는 너무 컸다)
-export const FLOAT_SIZE = 70; // 화면에 띄우는 마이크(원래 56의 1.25배)
+const INLINE_SIZE = 62; // 검색창 안 마이크(54는 작다는 의견 2026-11-22 — 검색창 행 minHeight도 같이 맞춘다)
+export const FLOAT_SIZE = 78; // 화면에 띄우는 마이크(70에서 같은 비율로 키움)
+const RELEASE_TAIL_MS = 700; // 손을 뗀 뒤 이만큼 더 듣고 멈춘다 — 바로 멈추면 마지막 말이 잘렸다
 const TAP_MS = 350; // 이보다 짧게 눌렀다 떼면 '톡' 누른 것(onTap), 길게 누르면 말하기
-const ENDING_WAIT_MS = 600; // 이전 듣기의 end 이벤트를 기다리는 최대 시간
+const ENDING_WAIT_MS = 250; // 이전 듣기의 end 이벤트를 기다리는 최대 시간(길면 그동안 말한 앞부분이 잘린다)
 
 // 음성 인식을 쓸 수 있는지는 기기에서 바뀌지 않는다 — 렌더링마다 네이티브를 부르면 말하는 동안 중간 결과가 올 때마다 낭비라 한 번만 확인한다(true일 때만 저장)
 let availableCache = false;
@@ -68,13 +69,16 @@ const VoiceMicButton = memo(function VoiceMicButton({
   const ending = useRef(false); // 시작한 듣기의 end/error 이벤트가 아직 안 온 상태 — 이때 새로 시작하면 늦게 온 옛 end가 새 듣기를 지워 먹통이 된다
   const maxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const graceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimers = () => {
     if (maxTimer.current) clearTimeout(maxTimer.current);
     if (graceTimer.current) clearTimeout(graceTimer.current);
+    if (tailTimer.current) clearTimeout(tailTimer.current);
     maxTimer.current = null;
     graceTimer.current = null;
+    tailTimer.current = null;
   };
 
   const showNotice = (text: string) => {
@@ -189,16 +193,24 @@ const VoiceMicButton = memo(function VoiceMicButton({
       return;
     }
     holding.current = false;
-    try {
-      ExpoSpeechRecognitionModule.stop();
-    } catch {
-      // 시작 전에 손을 뗀 경우 등 — 무시
-    }
-    // 손을 뗐는데도 듣기가 안 끝나면 강제로 끊는다
-    if (graceTimer.current) clearTimeout(graceTimer.current);
-    graceTimer.current = setTimeout(() => {
-      if (listeningRef.current) cancel();
-    }, STOP_GRACE_MS);
+    if (maxTimer.current) clearTimeout(maxTimer.current);
+    maxTimer.current = null;
+    // 손을 떼고 바로 stop하면 아직 처리 중인 마지막 말이 잘린다 — 조금 더 들은 뒤 멈춘다
+    if (tailTimer.current) clearTimeout(tailTimer.current);
+    tailTimer.current = setTimeout(() => {
+      tailTimer.current = null;
+      if (holding.current) return; // 그 사이 다시 눌렀다
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {
+        // 시작 전에 손을 뗀 경우 등 — 무시
+      }
+      // 멈추라고 했는데도 듣기가 안 끝나면 강제로 끊는다
+      if (graceTimer.current) clearTimeout(graceTimer.current);
+      graceTimer.current = setTimeout(() => {
+        if (listeningRef.current) cancel();
+      }, STOP_GRACE_MS);
+    }, RELEASE_TAIL_MS);
   };
 
   const begin = async () => {
@@ -272,7 +284,7 @@ const VoiceMicButton = memo(function VoiceMicButton({
       >
         <MaterialCommunityIcons
           name="microphone"
-          size={floating ? 35 : 28}
+          size={floating ? 40 : 32}
           color={listening ? '#FFFFFF' : floating || active ? '#CC2222' : '#1A1A1A'}
         />
       </Pressable>

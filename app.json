@@ -2,7 +2,7 @@
   "expo": {
     "name": "유통기한 매니저",
     "slug": "expiry-keeper",
-    "version": "1.2.4",
+    "version": "1.2.5",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "expirykeeper",

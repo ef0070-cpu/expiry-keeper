@@ -23,10 +23,15 @@ export type OrderCatalogRow = {
   image_uri: string | null;
 };
 
+/** 이 폰에서 찍거나 갤러리에서 고른 사진(persistLocalPhoto가 만든 file:// 경로)인지 */
+function isOwnPhoto(uri: string | null | undefined): uri is string {
+  return !!uri && uri.startsWith('file:');
+}
+
 /**
  * 로컬 발주 상품 목록에 공용 카탈로그(Supabase order_catalog) 값을 병합한다. IO 없는 순수 함수.
  * 바코드로 매칭되면 공용 필드(name/brand/price/category)를 카탈로그 값으로 덮어쓴다(공용 값이 항상 이김).
- * 사진(imageUri)은 공용 사진이 있을 때만 덮어쓰고, 공용 사진이 없으면 로컬 사진(사용자가 찍은 것)을 지킨다. 매칭 안 되고 removedBarcodes에도 없으면 신규 상품으로 추가한다
+ * 사진(imageUri)은 내 폰에서 찍은·고른 사진이면 절대 덮어쓰지 않고, 그 밖에는 공용 사진이 있을 때만 덮어쓴다. 매칭 안 되고 removedBarcodes에도 없으면 신규 상품으로 추가한다
  * (사용자가 직접 삭제한 바코드는 재생성하지 않음).
  */
 export function mergeCatalogIntoProducts(
@@ -49,8 +54,9 @@ export function mergeCatalogIntoProducts(
       const nextBrand = row.brand ?? '';
       const nextPrice = row.price ?? local.price;
       const nextCategory = row.category ?? local.category;
-      // 사진 우선순위(사장님 결정): ① 공용 첫 이미지가 있으면 그것 ② 공용 사진이 없으면 사용자가 직접 찍은·고른 사진을 지키고 ③ 둘 다 없으면 null(화면에서 글자 카드)
-      const nextImage = row.image_uri || local.imageUri;
+      // 사진 우선순위(사장님 결정 2026-11-22): ① 내 폰에서 직접 찍은·고른 사진(file://)이 최우선 ② 아니면 공용 대표 사진
+      // ③ 공용 사진이 없으면 기존 사진 유지 ④ 둘 다 없으면 null(화면에서 글자 카드). 예전엔 공용 사진이 내 사진을 덮어썼다
+      const nextImage = isOwnPhoto(local.imageUri) ? local.imageUri : row.image_uri || local.imageUri;
       if (
         local.name !== row.name ||
         local.brand !== nextBrand ||

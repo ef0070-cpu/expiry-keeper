@@ -145,7 +145,8 @@ export default function PhotoCaptureSheet({
                 onPress={() => setShot(null)}
                 accessibilityRole="button"
                 accessibilityLabel="다시 찍기"
-                style={({ pressed }) => ({
+                // 함수형 style(({ pressed }) => ...)은 NativeWind가 버려 버튼이 안 보였다 — 일반 객체로만 쓴다
+                style={{
                   flex: 1,
                   height: 56,
                   borderRadius: 18,
@@ -155,8 +156,7 @@ export default function PhotoCaptureSheet({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  opacity: pressed ? 0.6 : 1,
-                })}
+                }}
               >
                 <MaterialCommunityIcons name="restore" size={22} color="#111111" />
                 <Text style={{ color: '#111111', fontSize: 17, fontWeight: '800' }}>다시 찍기</Text>
@@ -165,7 +165,7 @@ export default function PhotoCaptureSheet({
                 onPress={register}
                 accessibilityRole="button"
                 accessibilityLabel="저장하기"
-                style={({ pressed }) => ({
+                style={{
                   flex: 1.4,
                   height: 56,
                   borderRadius: 18,
@@ -174,8 +174,7 @@ export default function PhotoCaptureSheet({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  opacity: pressed ? 0.6 : 1,
-                })}
+                }}
               >
                 <MaterialCommunityIcons name="check" size={22} color="#FFFFFF" />
                 <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>저장하기</Text>
@@ -188,7 +187,7 @@ export default function PhotoCaptureSheet({
                 onPress={fromGallery}
                 accessibilityRole="button"
                 accessibilityLabel="갤러리에서 선택"
-                style={({ pressed }) => ({
+                style={{
                   position: 'absolute',
                   left: 0,
                   width: 56,
@@ -198,8 +197,7 @@ export default function PhotoCaptureSheet({
                   borderColor: '#222222',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  opacity: pressed ? 0.6 : 1,
-                })}
+                }}
               >
                 <MaterialCommunityIcons name="image-outline" size={26} color="#111111" />
               </Pressable>
@@ -209,15 +207,15 @@ export default function PhotoCaptureSheet({
                   disabled={busy || !permission?.granted}
                   accessibilityRole="button"
                   accessibilityLabel="사진 촬영하기"
-                  style={({ pressed }) => ({
+                  style={{
                     width: 64,
                     height: 64,
                     borderRadius: 32,
                     backgroundColor: '#B81F26',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    opacity: pressed || busy || !permission?.granted ? 0.6 : 1,
-                  })}
+                    opacity: busy || !permission?.granted ? 0.6 : 1,
+                  }}
                 >
                   <MaterialCommunityIcons name="camera" size={28} color="#FFFFFF" />
                 </Pressable>

@@ -105,12 +105,15 @@ const base: OrderProduct = {
   console.assert(already.moved.length === 0 && already.items[0].barcode === 'OLD', '새 바코드 상품이 이미 있으면 옮기지 않음');
 }
 
-// 7) 사진 우선순위: ① 공용 첫 이미지 → ② 공용이 없으면 사용자가 찍은 사진을 지킨다 → ③ 둘 다 없으면 null(화면에서 글자 카드)
+// 7) 사진 우선순위(2026-11-22): ① 이 폰에서 찍은 사진(file://)이 최우선 → ② 아니면 공용 사진 → ③ 둘 다 없으면 null(화면에서 글자 카드)
 {
   const mine = { ...base, imageUri: 'file:///mine.jpg' };
   const row = (image_uri: string | null) => ({ barcode: '111', name: '기존이름', brand: '기존브랜드', price: 1000, category: '바', image_uri });
   const shared = mergeCatalogIntoProducts([mine], [row('http://x/shared.jpg')], new Set());
-  console.assert(shared.items[0].imageUri === 'http://x/shared.jpg', '① 공용 사진이 있으면 사용자 사진보다 공용 사진이 먼저');
+  console.assert(shared.items[0].imageUri === 'file:///mine.jpg', '① 내가 찍은 사진은 공용 사진이 있어도 그대로');
+  console.assert(!shared.changed && shared.updatedBarcodes.length === 0, '① 내 사진을 지키면 수정 표시가 붙지 않는다');
+  const web = mergeCatalogIntoProducts([{ ...base, imageUri: 'http://x/old-web.jpg' }], [row('http://x/shared.jpg')], new Set());
+  console.assert(web.items[0].imageUri === 'http://x/shared.jpg', '② 내 사진이 아니면(웹 주소) 공용 사진으로 바뀐다');
   const keep = mergeCatalogIntoProducts([mine], [row(null)], new Set());
   console.assert(keep.items[0].imageUri === 'file:///mine.jpg', '② 공용 사진이 없으면 사용자가 찍은 사진을 지킨다');
   console.assert(!keep.changed, '② 사진이 그대로면 바뀐 것으로 치지 않는다(수정 표시가 붙지 않게)');
