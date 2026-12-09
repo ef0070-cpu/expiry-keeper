@@ -1,5 +1,6 @@
 import { corsHeaders } from '../_shared/cors.ts';
 import { searchProductImage } from '../_shared/image-search.ts';
+import { isLoggedIn } from '../_shared/auth.ts';
 import { rankNaverItems, stripNaverHtml, type NaverShopItem } from '../_shared/naver-pick.ts';
 
 type BarcodeInfo = { name: string | null; imageUrl: string | null };
@@ -81,6 +82,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
+    if (!(await isLoggedIn(req))) {
+      return new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const { barcode, brand } = await req.json();
     if (!barcode || typeof barcode !== 'string') {
       return new Response(JSON.stringify({ error: 'barcode required' }), {

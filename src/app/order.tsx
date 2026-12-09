@@ -81,7 +81,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_COLUMNS, isSpacerId, normalizeSpan, packRows } from '@/lib/fridge-layout';
 import { FridgeAssignment, FridgeLayoutSettings, FridgeSection, OrderCart, OrderProduct, OrderStatus, Store } from '@/lib/order-types';
 import { buildProductSearchIndex, searchOrderProducts, warmSearchCache } from '@/lib/order-search';
-import HomeBanner from '@/components/HomeBanner';
+import HomeBanner, { useAdsVisible } from '@/components/HomeBanner';
 import FloatingMic from '@/components/FloatingMic';
 import VoiceMicButton from '@/components/VoiceMicButton';
 import { DEFAULT_MIC_FAB, type MicFabSettings, getMicFab, setMicFab } from '@/lib/mic-fab';
@@ -103,6 +103,9 @@ const WHATS_NEW_LEGACY_KEY = 'orderWhatsNew:1.1.1';
 
 export default function Order() {
   const insets = useSafeAreaInsets();
+  // 하단 광고가 보이면 휴대폰 안내바 여백은 광고가 이미 갖고 있다 — 발주서 버튼·목록이 또 띄우면 빈칸이 두 번 생겨 목록이 가려졌다
+  const adsVisible = useAdsVisible();
+  const bottomGap = adsVisible ? 0 : insets.bottom;
   const [products, setProducts] = useState<OrderProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [cart, setCart] = useState<OrderCart>({});
@@ -166,7 +169,7 @@ export default function Order() {
   const [fridgeSearchQuery, setFridgeSearchQuery] = useState('');
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('전체');
-  // 이력(📅)은 검색·빠른발주 모두에서 보인다. 검색발주: ⭐ 자주 발주 칩(발주 이력에서 자주 쓴 상품만), 🎙️ 검색창 마이크(누르고 말하기 — 들은 말은 검색창에 넣고 사람이 고름), 📅 이력 창
+  // 이력(📅)은 검색·빠른발주 모두에서 보인다. 검색발주: ⭐ 자주 발주 칩(발주 이력에서 자주 쓴 상품만), 🎙️ 검색창 마이크(한 번 눌러 말하기 — 들은 말은 검색창에 넣고 사람이 고름), 📅 이력 창
   const [frequentOnly, setFrequentOnly] = useState(false);
   const [frequentIds, setFrequentIds] = useState<Set<string> | null>(null);
   // 마이크로 들은 말(검색창에 넣은 글자). 검색어가 그대로인 동안만 "맞는 상품을 눌러 담으세요" 안내를 보인다
@@ -583,7 +586,7 @@ export default function Order() {
       .catch(() => setFrequentIds(new Set()));
   }, [frequentOnly]);
 
-  // 🎙️ 누르고 말하기: 들은 말을 검색창에 넣고 후보를 보여 준다. 바로 담지 않고 사람이 눌러 고른다(오인식 방지)
+  // 🎙️ 한 번 눌러 말하기: 들은 말을 검색창에 넣고 후보를 보여 준다. 바로 담지 않고 사람이 눌러 고른다(오인식 방지)
   const onHeard = useCallback((text: string) => {
     setQuery(text);
     setHeardText(text);
@@ -943,7 +946,7 @@ ${skipped}개는 지금 목록에 없어 빠졌어요.`);
     setMicFab(next);
   }, []);
   const onMicPos = useCallback((x: number, y: number) => updateMicFab({ ...micFabRef.current, x, y }), [updateMicFab]);
-  // 검색창 마이크를 톡 누르면 켜고 끈다. 최신 값은 ref로 읽는다(메모된 버튼이 옛 값을 붙잡아 늘 같은 값으로 바꾸던 문제)
+  // 검색창 마이크를 꾹 누르면 켜고 끈다(톡 누르면 말하기 — 2026-12-09). 최신 값은 ref로 읽는다(메모된 버튼이 옛 값을 붙잡아 늘 같은 값으로 바꾸던 문제)
   const onMicToggle = useCallback(() => {
     const cur = micFabRef.current;
     updateMicFab({ ...cur, enabled: !cur.enabled });
@@ -1265,7 +1268,7 @@ ${skipped}개는 지금 목록에 없어 빠졌어요.`);
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
             // 아래에 떠 있는 발주서 확인 바에 마지막 상품이 가리지 않게 여백을 둔다
-            contentContainerStyle={{ paddingTop: 12, paddingBottom: 120 + insets.bottom }}
+            contentContainerStyle={{ paddingTop: 12, paddingBottom: (adsVisible ? 90 : 120) + bottomGap }}
             // 폴드 실측(2026-10-10): 검색어로 목록 개수가 크게 바뀔 때(388→208개) 한 번에 316ms 멈췄다.
             // 기본값은 화면 위아래 10화면(약 150줄)을 미리 만들어 두어, 검색할 때마다 그만큼 지우고 새로 만들었다.
             // 위아래 2화면만 미리 만든다. (removeClippedSubviews는 목록이 크게 바뀔 때 줄이 빈칸으로 남는
@@ -1395,7 +1398,7 @@ ${skipped}개는 지금 목록에 없어 빠졌어요.`);
                     </Text>
                   )
                 }
-                bottomPadding={120 + insets.bottom}
+                bottomPadding={(adsVisible ? 90 : 120) + bottomGap}
                 editing={layoutEditing}
                 onEditingChange={setLayoutEditing}
                 onSave={onSaveFridgeLayout}
@@ -1469,8 +1472,9 @@ ${skipped}개는 지금 목록에 없어 빠졌어요.`);
 
       {totalCount > 0 ? (
         <View
-          className="absolute bottom-0 left-0 right-0 px-4 pt-4"
-          style={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+          className={`absolute bottom-0 left-0 right-0 px-4 ${adsVisible ? 'pt-2' : 'pt-4'}`}
+          // 광고가 있으면 광고 바로 위에 붙인다(여백 10). 없으면 예전처럼 안내바 위로 띄운다
+          style={{ paddingBottom: adsVisible ? 10 : Math.max(insets.bottom, 16) + 16 }}
         >
           <Pressable
             onPress={() => {
