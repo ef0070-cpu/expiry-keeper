@@ -3,7 +3,8 @@
 // publish-state.json에 남긴다. 사장님이 계획 파일의 "approved"를 true로 바꾸기 전엔 아무것도 올리지 않는다.
 //
 //   node scripts/publish-promo.mjs            미리보기(검사 + 지금 올릴 항목 표시, 실제 게시 없음)
-//   node scripts/publish-promo.mjs --live     실제 게시 (작업 스케줄러가 30분마다 실행)
+//   node scripts/publish-promo.mjs --live     실제 게시 (예정 시각이 지난 승인 항목만)
+//   node scripts/publish-promo.mjs --now --live  사장님 요청 시: 승인된 폴더의 안 올린 항목을 예정 시각과 상관없이 지금 게시
 //
 // 토큰은 .env(커밋 안 됨): IG_USER_ID, IG_ACCESS_TOKEN, THREADS_USER_ID, THREADS_ACCESS_TOKEN
 // 사진은 저장소(공개)에 커밋·푸시된 파일을 raw.githubusercontent.com 주소로 Meta에 넘긴다.
@@ -52,11 +53,13 @@ export function validateItem(item, fileExists) {
   return errors;
 }
 
-/** 지금 올릴 항목: 승인됐고, 아직 안 올렸고, 예정 시각이 지났고, 너무 늦지 않은 것. IO 없는 순수 함수. */
-export function dueItems(plan, state, now) {
+/** 지금 올릴 항목: 승인됐고, 아직 안 올렸고, 예정 시각이 지났고, 너무 늦지 않은 것. IO 없는 순수 함수.
+ *  immediate(--now)면 예정 시각과 상관없이 승인된 폴더의 아직 안 올린 항목을 모두 돌려준다. */
+export function dueItems(plan, state, now, immediate = false) {
   if (plan.approved !== true) return [];
   return plan.items.filter((item) => {
     if (state[item.id]?.postedAt) return false;
+    if (immediate) return true;
     const at = Date.parse(item.at);
     return at <= now && now - at <= MAX_LATE_MS;
   });
@@ -164,6 +167,7 @@ function pushed(relFromRoot) {
 
 async function run() {
   const live = process.argv.includes('--live');
+  const immediate = process.argv.includes('--now');
   const env = loadEnv();
   const now = Date.now();
   try {
@@ -190,7 +194,7 @@ async function run() {
       errs.forEach((e) => console.log(`      - ${e}`));
     }
 
-    for (const item of dueItems(plan, state, now)) {
+    for (const item of dueItems(plan, state, now, immediate)) {
       const errs = validateItem(item, exists);
       const notPushed = (item.images ?? []).filter((img) => exists(img) && !pushed(rel(img)));
       if (notPushed.length) errs.push(`사진이 GitHub에 푸시되지 않음: ${notPushed.join(', ')}`);
